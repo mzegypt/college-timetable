@@ -1,0 +1,15 @@
+services:
+  - type: web
+    name: college-timetable
+    runtime: docker
+    plan: free
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: DATABASE_URL
+        value: file:/app/data/app.db
+      - key: PORT
+        value: 3001
+      - key: SEED_DATABASE
+        value: true

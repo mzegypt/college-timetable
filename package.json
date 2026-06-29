@@ -1,0 +1,17 @@
+{
+  "name": "college-timetable",
+  "private": true,
+  "scripts": {
+    "dev:backend": "npm run dev --prefix backend",
+    "dev:frontend": "npm run dev --prefix frontend",
+    "build": "npm run build --prefix frontend && npm run db:generate --prefix backend && npm run build --prefix backend && npm run copy:frontend",
+    "copy:frontend": "rm -rf backend/public && cp -r frontend/dist backend/public",
+    "start": "npm run start:prod --prefix backend",
+    "start:prod": "npm run build && npm run start --prefix backend",
+    "docker:build": "docker compose build",
+    "docker:up": "docker compose up -d",
+    "docker:down": "docker compose down",
+    "docker:logs": "docker compose logs -f",
+    "db:setup": "npm run db:generate --prefix backend && npm run db:migrate --prefix backend && npm run db:seed --prefix backend"
+  }
+}

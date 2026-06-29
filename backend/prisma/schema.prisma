@@ -1,0 +1,216 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+enum RoomType {
+  LECTURE
+  LAB
+}
+
+enum SessionType {
+  LECTURE
+  LAB
+}
+
+enum DayOfWeek {
+  SUN
+  MON
+  TUE
+  WED
+  THU
+  FRI
+  SAT
+}
+
+model Level {
+  id       Int       @id @default(autoincrement())
+  name     String
+  order    Int       @default(0)
+  subjects Subject[]
+}
+
+model Subject {
+  id          Int      @id @default(autoincrement())
+  code        String
+  name        String
+  creditHours Int?
+  levelId     Int
+  level       Level    @relation(fields: [levelId], references: [id], onDelete: Cascade)
+  courses     Course[]
+}
+
+model Term {
+  id         Int         @id @default(autoincrement())
+  name       String
+  startDate  DateTime
+  endDate    DateTime
+  courses    Course[]
+  timetables Timetable[]
+}
+
+model Course {
+  id                      Int                @id @default(autoincrement())
+  subjectId               Int
+  termId                  Int
+  hasLecture              Boolean            @default(true)
+  lectureDurationMinutes  Int                @default(120)
+  lecturesPerWeek         Int                @default(1)
+  preferredLectureDays    String             @default("[]")
+  hasLab                  Boolean            @default(false)
+  labDurationMinutes      Int                @default(120)
+  labsPerWeek             Int                @default(0)
+  preferredLabDays        String             @default("[]")
+  hasSections             Boolean            @default(false)
+  numberOfSections        Int                @default(1)
+  sectionsPerGroup        Int                @default(3)
+  studentsPerSection      Int                @default(30)
+  numberOfGroups          Int                @default(1)
+  studentsPerGroup        Int                @default(30)
+  subject                 Subject            @relation(fields: [subjectId], references: [id], onDelete: Cascade)
+  term                    Term               @relation(fields: [termId], references: [id], onDelete: Cascade)
+  sections                CourseSection[]
+  groups                  CourseGroup[]
+  instructors             CourseInstructor[]
+  sessionRequirements     SessionRequirement[]
+}
+
+model CourseSection {
+  id                  Int                  @id @default(autoincrement())
+  courseId            Int
+  courseGroupId       Int
+  name                String
+  course              Course               @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  group               CourseGroup          @relation(fields: [courseGroupId], references: [id], onDelete: Cascade)
+  sessionRequirements SessionRequirement[]
+}
+
+model CourseGroup {
+  id                  Int                  @id @default(autoincrement())
+  courseId            Int
+  name                String
+  course              Course               @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  sections            CourseSection[]
+  sessionRequirements SessionRequirement[]
+}
+
+model CourseInstructor {
+  id           Int        @id @default(autoincrement())
+  courseId     Int
+  instructorId Int
+  sessionType  SessionType
+  course       Course     @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  instructor   Instructor @relation(fields: [instructorId], references: [id], onDelete: Cascade)
+
+  @@unique([courseId, instructorId, sessionType])
+}
+
+model Room {
+  id                Int                @id @default(autoincrement())
+  name              String
+  type              RoomType
+  capacity          Int
+  building          String?
+  availability      RoomAvailability[]
+  scheduledSessions ScheduledSession[]
+}
+
+model RoomAvailability {
+  id        Int       @id @default(autoincrement())
+  roomId    Int
+  dayOfWeek DayOfWeek
+  startTime String
+  endTime   String
+  room      Room      @relation(fields: [roomId], references: [id], onDelete: Cascade)
+}
+
+model Instructor {
+  id             Int                      @id @default(autoincrement())
+  name           String
+  email          String?
+  availability   InstructorAvailability[]
+  courseLinks    CourseInstructor[]
+  sessions       ScheduledSession[]
+}
+
+model InstructorAvailability {
+  id           Int        @id @default(autoincrement())
+  instructorId Int
+  dayOfWeek    DayOfWeek
+  startTime    String
+  endTime      String
+  instructor   Instructor @relation(fields: [instructorId], references: [id], onDelete: Cascade)
+}
+
+model TimeGridConfig {
+  id            Int    @id @default(autoincrement())
+  name          String @default("Default")
+  workingDays   String @default("[\"SAT\",\"SUN\",\"MON\",\"TUE\",\"WED\",\"THU\"]")
+  dayStartTime  String @default("08:00")
+  dayEndTime    String @default("17:00")
+  slotMinutes   Int    @default(60)
+  isActive      Boolean @default(true)
+}
+
+model Timetable {
+  id                  Int                  @id @default(autoincrement())
+  termId              Int
+  name                String
+  term                Term                 @relation(fields: [termId], references: [id], onDelete: Cascade)
+  sessionRequirements SessionRequirement[]
+  scheduledSessions   ScheduledSession[]
+  options             TimetableOption[]
+}
+
+model TimetableOption {
+  id                 Int       @id @default(autoincrement())
+  timetableId        Int
+  optionIndex        Int
+  scheduledCount     Int
+  unscheduledCount   Int
+  placements         String
+  unscheduledDetails String    @default("[]")
+  createdAt          DateTime  @default(now())
+  timetable          Timetable @relation(fields: [timetableId], references: [id], onDelete: Cascade)
+
+  @@unique([timetableId, optionIndex])
+}
+
+model SessionRequirement {
+  id                Int                @id @default(autoincrement())
+  timetableId       Int
+  courseId          Int
+  courseSectionId   Int?
+  courseGroupId     Int?
+  sessionType       SessionType
+  durationMinutes   Int
+  sessionsPerWeek   Int                @default(1)
+  preferredDays     String             @default("[]")
+  isScheduled       Boolean            @default(false)
+  unscheduledReason String?
+  timetable         Timetable          @relation(fields: [timetableId], references: [id], onDelete: Cascade)
+  course            Course             @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  courseSection     CourseSection?     @relation(fields: [courseSectionId], references: [id], onDelete: Cascade)
+  courseGroup       CourseGroup?       @relation(fields: [courseGroupId], references: [id], onDelete: Cascade)
+  scheduledSessions ScheduledSession[]
+}
+
+model ScheduledSession {
+  id                   Int                 @id @default(autoincrement())
+  timetableId          Int
+  sessionRequirementId Int
+  dayOfWeek            DayOfWeek
+  startTime            String
+  endTime              String
+  roomId               Int?
+  instructorId         Int?
+  isLocked             Boolean             @default(false)
+  timetable            Timetable           @relation(fields: [timetableId], references: [id], onDelete: Cascade)
+  sessionRequirement   SessionRequirement  @relation(fields: [sessionRequirementId], references: [id], onDelete: Cascade)
+  room                 Room?               @relation(fields: [roomId], references: [id], onDelete: SetNull)
+  instructor           Instructor?         @relation(fields: [instructorId], references: [id], onDelete: SetNull)
+}
